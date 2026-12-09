@@ -328,11 +328,8 @@ export function TransferDialog({
   const [date, setDate] = React.useState(todayISO())
   const [comment, setComment] = React.useState('')
   const [error, setError] = React.useState('')
-  const [autoAmountTo, setAutoAmountTo] = React.useState(true)
-
   React.useEffect(() => {
     if (!open) return
-    setAutoAmountTo(!transfer)
     setFromId(transfer?.fromWalletId ?? wallets[0]?.id ?? '')
     setToId(transfer?.toWalletId ?? wallets[1]?.id ?? '')
     setAmountFrom(transfer ? String(transfer.amountFrom) : '')
@@ -348,18 +345,13 @@ export function TransferDialog({
   const sameCurrency = fromCurrency === toCurrency
   const source = parseAmount(amountFrom)
 
-  React.useEffect(() => {
-    if (!open) return
-    if (!autoAmountTo) return
-    if (!Number.isFinite(source) || source <= 0) return
-    const precision = toCurrency === 'BTC' || toCurrency === 'ETH' ? 8 : 2
-    if (sameCurrency) {
-      setAmountTo(source.toFixed(precision))
-      return
-    }
-    setAmountTo(convert(source, fromCurrency, toCurrency, rates).toFixed(precision))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, fromCurrency, toCurrency, sameCurrency, open, autoAmountTo])
+  const recalculateTarget = (rawAmount: string, from: CurrencyCode, to: CurrencyCode) => {
+    const value = parseAmount(rawAmount)
+    if (!Number.isFinite(value) || value <= 0) return
+    const precision = to === 'BTC' || to === 'ETH' ? 8 : 2
+    const converted = from === to ? value : convert(value, from, to, rates)
+    setAmountTo(converted.toFixed(precision))
+  }
 
   const rateHint = sameCurrency
     ? 'Валюты совпадают, конвертация не нужна'
@@ -436,7 +428,7 @@ export function TransferDialog({
             <select
               className={inputClass}
               value={fromId}
-              onChange={(event) => { setFromId(event.target.value); setAutoAmountTo(true) }}
+              onChange={(event) => { const next = event.target.value; setFromId(next); recalculateTarget(amountFrom, walletCurrency(wallets, next), toCurrency) }}
             >
               {wallets.length === 0 && <option value="">Нет кошельков</option>}
               {wallets.map((wallet) => (
@@ -450,7 +442,7 @@ export function TransferDialog({
             <select
               className={inputClass}
               value={toId}
-              onChange={(event) => { setToId(event.target.value); setAutoAmountTo(true) }}
+              onChange={(event) => { const next = event.target.value; setToId(next); recalculateTarget(amountFrom, fromCurrency, walletCurrency(wallets, next)) }}
             >
               {wallets.length === 0 && <option value="">Нет кошельков</option>}
               {wallets.map((wallet) => (
@@ -466,7 +458,7 @@ export function TransferDialog({
             <input
               className={inputClass}
               value={amountFrom}
-              onChange={(event) => { setAmountFrom(event.target.value); setAutoAmountTo(true) }}
+              onChange={(event) => { const next = event.target.value; setAmountFrom(next); recalculateTarget(next, fromCurrency, toCurrency) }}
               inputMode="decimal"
               placeholder="0,00"
             />
@@ -475,7 +467,7 @@ export function TransferDialog({
             <input
               className={inputClass}
               value={amountTo}
-              onChange={(event) => { setAmountTo(event.target.value); setAutoAmountTo(false) }}
+              onChange={(event) => setAmountTo(event.target.value)}
               inputMode="decimal"
               placeholder="0,00"
             />
