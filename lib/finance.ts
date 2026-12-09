@@ -16,6 +16,8 @@ export interface Wallet {
   kind: WalletKind
   currency: CurrencyCode
   balance: number
+  /** Opening balance before the recorded transactions and transfers. */
+  openingBalance?: number
 }
 
 export interface Tx {
@@ -248,7 +250,7 @@ export function walletBalance(
   transfers: Transfer[] = [],
   entries: PoEntry[] = [],
 ): number {
-  const openingBalance = wallet.kind === 'pocket_option' ? poBalance(entries) : wallet.balance
+  const openingBalance = wallet.kind === 'pocket_option' ? poBalance(entries) : (wallet.openingBalance ?? wallet.balance)
   const transactionDelta = transactions.reduce((sum, tx) => {
     if (tx.walletId !== wallet.id) return sum
     return sum + (tx.kind === 'income' ? tx.amount : -tx.amount)
@@ -566,8 +568,22 @@ function createSeed() {
     },
   ]
 
+  const walletsWithOpeningBalances = wallets.map((wallet) => {
+    if (wallet.kind === 'pocket_option') return wallet
+    const transactionDelta = transactions.reduce((sum, tx) => {
+      if (tx.walletId !== wallet.id) return sum
+      return sum + (tx.kind === 'income' ? tx.amount : -tx.amount)
+    }, 0)
+    const transferDelta = transfers.reduce((sum, transfer) => {
+      const incoming = transfer.toWalletId === wallet.id ? transfer.amountTo : 0
+      const outgoing = transfer.fromWalletId === wallet.id ? transfer.amountFrom : 0
+      return sum + incoming - outgoing
+    }, 0)
+    return { ...wallet, openingBalance: wallet.balance - transactionDelta - transferDelta }
+  })
+
   return {
-    wallets,
+    wallets: walletsWithOpeningBalances,
     transactions,
     transfers,
     poEntries,
@@ -636,19 +652,39 @@ export const useFinance = create<FinanceState>()(
       },
 
       loadSnapshot: (snapshot) =>
-        set((state) => ({
-          ...state,
-          ...snapshot,
-          settings: {
-            ...state.settings,
-            ...(snapshot.settings ?? {}),
-            rates: { ...state.settings.rates, ...(snapshot.settings?.rates ?? {}) },
-          },
-        })),
+        set((state) => {
+          const transactions = snapshot.transactions ?? state.transactions
+          const transfers = snapshot.transfers ?? state.transfers
+          const wallets = (snapshot.wallets ?? state.wallets).map((wallet) => {
+            if (wallet.kind === 'pocket_option' || typeof wallet.openingBalance === 'number') return wallet
+            const transactionDelta = transactions.reduce((sum, tx) => {
+              if (tx.walletId !== wallet.id) return sum
+              return sum + (tx.kind === 'income' ? tx.amount : -tx.amount)
+            }, 0)
+            const transferDelta = transfers.reduce((sum, transfer) => {
+              const incoming = transfer.toWalletId === wallet.id ? transfer.amountTo : 0
+              const outgoing = transfer.fromWalletId === wallet.id ? transfer.amountFrom : 0
+              return sum + incoming - outgoing
+            }, 0)
+            // Older snapshots stored the already-current balance. Preserve it by
+            // deriving the opening balance once before applying the ledger going forward.
+            return { ...wallet, openingBalance: wallet.balance - transactionDelta - transferDelta }
+          })
+          return {
+            ...state,
+            ...snapshot,
+            wallets,
+            settings: {
+              ...state.settings,
+              ...(snapshot.settings ?? {}),
+              rates: { ...state.settings.rates, ...(snapshot.settings?.rates ?? {}) },
+            },
+          }
+        }),
 
       addWallet: (input) =>
         set((s) => ({
-          wallets: [...s.wallets, { ...input, id: uid('w') }],
+          wallets: [...s.wallets, { ...input, openingBalance: input.openingBalance ?? input.balance, id: uid('w') }],
           history: [
             historyEntry('create', 'Кошелёк', `Добавлен кошелёк «${input.name}»`, input.currency),
             ...s.history,

@@ -50,7 +50,7 @@ export function WalletDialog({
     setName(wallet?.name ?? '')
     setKind(wallet?.kind ?? 'bank_card')
     setCurrency(wallet?.currency ?? 'RUB')
-    setBalance(wallet ? String(wallet.balance) : '0')
+    setBalance(wallet ? String(wallet.openingBalance ?? wallet.balance) : '0')
     setError('')
   }, [open, wallet])
 
@@ -68,7 +68,7 @@ export function WalletDialog({
       setError('Баланс должен быть положительным числом')
       return
     }
-    const payload = { name: trimmed, kind, currency, balance: value }
+    const payload = { name: trimmed, kind, currency, balance: value, openingBalance: value }
     if (wallet) updateWallet(wallet.id, payload)
     else addWallet(payload)
     onClose()

@@ -111,6 +111,9 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       }
 
       const saved = (data?.state ?? EMPTY_SNAPSHOT) as Partial<Snapshot>
+      const needsWalletBalanceMigration =
+        Array.isArray(saved.wallets) &&
+        saved.wallets.some((wallet) => wallet.kind !== 'pocket_option' && typeof wallet.openingBalance !== 'number')
       loadSnapshot({
         wallets: Array.isArray(saved.wallets) ? saved.wallets : [],
         transactions: Array.isArray(saved.transactions) ? saved.transactions : [],
@@ -121,7 +124,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       })
       setDataReady(true)
 
-      if (!data) {
+      if (!data || needsWalletBalanceMigration) {
         await persistSnapshot()
         if (!active) return
       }
