@@ -815,7 +815,7 @@ export const useFinance = create<FinanceState>()(
               'create',
               'Pocket Option',
               `Добавлена запись «${PO_KINDS.find((k) => k.value === input.kind)?.label ?? ''}»`,
-              formatMoney(input.amount, 'USD'),
+              formatMoney(input.amount, s.wallets.find((wallet) => wallet.kind === 'pocket_option')?.currency ?? 'RUB'),
             ),
             ...s.history,
           ],
