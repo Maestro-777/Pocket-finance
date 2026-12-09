@@ -137,6 +137,7 @@ export default function Statistics() {
   const [customTo, setCustomTo] = React.useState(todayISO())
 
   const base = settings.baseCurrency
+  const poCurrency = wallets.find((wallet) => wallet.kind === 'pocket_option')?.currency ?? 'RUB'
   const convert = (amount: number, currency: keyof typeof settings.rates) =>
     toBase(amount, currency, base, settings.rates)
 
@@ -200,12 +201,12 @@ export default function Statistics() {
   const prevExpense = sumRows(prevFiltered, 'expense')
 
   const poWallet = wallets.find((wallet) => wallet.kind === 'pocket_option')
-  const includePo = walletFilter === 'all' || (poWallet ? walletFilter === poWallet.id : false)
+  const includePo = (walletFilter === 'all' || (poWallet ? walletFilter === poWallet.id : false)) && matchesCurrency(poCurrency)
 
   const poPeriod = poEntries.filter((entry) => inPeriod(entry.date))
   const po = poStats(poEntries)
   const poInPeriod = poStats(poPeriod)
-  const poResultPeriod = includePo ? poInPeriod.balance : 0
+  const poResultPeriod = includePo ? convert(poInPeriod.balance, poCurrency) : 0
   const prevPo = poStats(poEntries.filter((entry) => inRange(entry.date, prevRange.from, prevRange.to)))
   const transferCapitalChange = transfers
     .filter((transfer) => inPeriod(transfer.date))
@@ -627,13 +628,13 @@ export default function Statistics() {
       {tab === 'po' && (
         <>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <StatCard label="Баланс платформы" value={formatMoney(poBalance(poEntries), 'USD')} icon={Coins} tone="brand" />
-            <StatCard label="Пополнения за период" value={formatMoney(poInPeriod.deposits, 'USD')} icon={TrendingUp} tone="income" />
-            <StatCard label="Выводы за период" value={formatMoney(poInPeriod.withdrawals, 'USD')} icon={TrendingDown} tone="warn" />
+            <StatCard label="Баланс платформы" value={formatMoney(poBalance(poEntries), poCurrency)} icon={Coins} tone="brand" />
+            <StatCard label="Пополнения за период" value={formatMoney(poInPeriod.deposits, poCurrency)} icon={TrendingUp} tone="income" />
+            <StatCard label="Выводы за период" value={formatMoney(poInPeriod.withdrawals, poCurrency)} icon={TrendingDown} tone="warn" />
             <StatCard
               label="Чистый результат за период"
-              value={formatMoney(poInPeriod.net, 'USD')}
-              hint={`Прибыль ${formatMoney(poInPeriod.profit, 'USD')} · убыток ${formatMoney(poInPeriod.loss, 'USD')}`}
+              value={formatMoney(poInPeriod.net, poCurrency)}
+              hint={`Прибыль ${formatMoney(poInPeriod.profit, poCurrency)} · убыток ${formatMoney(poInPeriod.loss, poCurrency)}`}
               icon={ArrowRight}
               tone={poInPeriod.net >= 0 ? 'income' : 'expense'}
             />
@@ -641,7 +642,7 @@ export default function Statistics() {
 
           <div className="mt-4 grid gap-4 xl:grid-cols-3">
             <ChartCard className="xl:col-span-2" title="Изменение баланса" subtitle="Накопительный баланс Pocket Option">
-              <AreaTrendChart data={poChart} dataKey="value" currency="USD" height={280} name="Баланс" />
+              <AreaTrendChart data={poChart} dataKey="value" currency=poCurrency height={280} name="Баланс" />
             </ChartCard>
 
             <Panel>
@@ -656,7 +657,7 @@ export default function Statistics() {
                 ].map((row) => (
                   <div key={row.label} className="flex items-center justify-between gap-2 border-b border-line/60 pb-2 last:border-0">
                     <span className="text-xs text-muted">{row.label}</span>
-                    <span className={`num text-sm font-medium ${row.tone}`}>{formatMoney(row.value, 'USD')}</span>
+                    <span className={`num text-sm font-medium ${row.tone}`}>{formatMoney(row.value, poCurrency)}</span>
                   </div>
                 ))}
                 <div>
@@ -671,7 +672,7 @@ export default function Statistics() {
                 <div className="rounded-xl border border-line bg-surface-2 p-3">
                   <p className="text-[11px] text-muted">Сравнение с предыдущим периодом</p>
                   <p className="num mt-1 text-sm font-medium">
-                    {formatMoney(poInPeriod.net - prevPo.net, 'USD')}
+                    {formatMoney(poInPeriod.net - prevPo.net, poCurrency)}
                   </p>
                 </div>
               </div>
@@ -685,7 +686,7 @@ export default function Statistics() {
           >
             <GroupedBarsChart
               data={poMonthly}
-              currency="USD"
+              currency=poCurrency
               height={280}
               series={[
                 { key: 'profit', name: 'Прибыль', color: palette.income },
@@ -734,7 +735,7 @@ export default function Statistics() {
                           </Badge>
                         </td>
                         <td className={`${tdClass} text-muted`}>{entry.comment || '—'}</td>
-                        <td className={`${tdClass} num text-right`}>{formatMoney(entry.amount, 'USD')}</td>
+                        <td className={`${tdClass} num text-right`}>{formatMoney(entry.amount, poCurrency)}</td>
                       </tr>
                     ))}
                 </tbody>
