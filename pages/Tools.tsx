@@ -228,8 +228,8 @@ export function ExportPage() {
         wallet.name,
         WALLET_KINDS.find((kind) => kind.value === wallet.kind)?.label ?? '',
         wallet.currency,
-        walletBalance(wallet, poEntries),
-        toBase(walletBalance(wallet, poEntries), wallet.currency, base, settings.rates).toFixed(2),
+        walletBalance(wallet, transactions, transfers, poEntries),
+        toBase(walletBalance(wallet, transactions, transfers, poEntries), wallet.currency, base, settings.rates).toFixed(2),
       ])
       return { headers: ['Название', 'Тип', 'Валюта', 'Баланс', `Баланс в ${base}`], rows }
     }
