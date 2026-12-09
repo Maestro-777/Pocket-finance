@@ -56,6 +56,8 @@ const KIND_LABEL = {
 
 export default function PocketOption() {
   const poEntries = useFinance((s) => s.poEntries)
+  const wallets = useFinance((s) => s.wallets)
+  const poCurrency = wallets.find((wallet) => wallet.kind === 'pocket_option')?.currency ?? 'RUB'
   const deletePo = useFinance((s) => s.deletePo)
   const palette = useChartPalette()
 
@@ -134,12 +136,12 @@ export default function PocketOption() {
       </Panel>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatCard label="Баланс платформы" value={formatMoney(balance, 'USD')} hint="Пополнения − выводы ± результат" icon={TrendingUp} tone="brand" />
-        <StatCard label="Пополнения" value={formatMoney(stats.deposits, 'USD')} hint="За всё время" icon={TrendingUp} tone="income" />
-        <StatCard label="Выводы" value={formatMoney(stats.withdrawals, 'USD')} hint="За всё время" icon={TrendingDown} tone="warn" />
+        <StatCard label="Баланс платформы" value={formatMoney(balance, poCurrency)} hint="Пополнения − выводы ± результат" icon={TrendingUp} tone="brand" />
+        <StatCard label="Пополнения" value={formatMoney(stats.deposits, poCurrency)} hint="За всё время" icon={TrendingUp} tone="income" />
+        <StatCard label="Выводы" value={formatMoney(stats.withdrawals, poCurrency)} hint="За всё время" icon={TrendingDown} tone="warn" />
         <StatCard
           label="Чистый торговый результат"
-          value={formatMoney(stats.net, 'USD')}
+          value={formatMoney(stats.net, poCurrency)}
           hint={`${stats.trades} сделок`}
           icon={TrendingUp}
           tone={stats.net >= 0 ? 'income' : 'expense'}
@@ -151,7 +153,7 @@ export default function PocketOption() {
           className="xl:col-span-2"
           title="Изменение баланса"
           subtitle="Накопительный баланс по всем записям"
-          action={<Badge tone="brand">{formatMoney(balance, 'USD')}</Badge>}
+          action={<Badge tone="brand">{formatMoney(balance, poCurrency)}</Badge>}
         >
           <AreaTrendChart data={balanceSeries} dataKey="value" currency="USD" height={260} name="Баланс" />
         </ChartCard>
@@ -162,11 +164,11 @@ export default function PocketOption() {
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-line bg-surface-2 p-3">
                 <p className="text-[11px] text-muted">Прибыль</p>
-                <p className="num mt-1 text-sm font-semibold text-income">{formatMoney(stats.profit, 'USD')}</p>
+                <p className="num mt-1 text-sm font-semibold text-income">{formatMoney(stats.profit, poCurrency)}</p>
               </div>
               <div className="rounded-xl border border-line bg-surface-2 p-3">
                 <p className="text-[11px] text-muted">Убытки</p>
-                <p className="num mt-1 text-sm font-semibold text-expense">{formatMoney(stats.loss, 'USD')}</p>
+                <p className="num mt-1 text-sm font-semibold text-expense">{formatMoney(stats.loss, poCurrency)}</p>
               </div>
             </div>
             <div>
@@ -181,16 +183,16 @@ export default function PocketOption() {
             <div className="space-y-2 border-t border-line pt-3 text-xs">
               <div className="flex justify-between">
                 <span className="text-muted">Пополнения за период</span>
-                <span className="num">{formatMoney(periodStats.deposits, 'USD')}</span>
+                <span className="num">{formatMoney(periodStats.deposits, poCurrency)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted">Выводы за период</span>
-                <span className="num">{formatMoney(periodStats.withdrawals, 'USD')}</span>
+                <span className="num">{formatMoney(periodStats.withdrawals, poCurrency)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted">Результат за период</span>
                 <span className={`num ${periodStats.net >= 0 ? 'text-income' : 'text-expense'}`}>
-                  {formatMoney(periodStats.net, 'USD')}
+                  {formatMoney(periodStats.net, poCurrency)}
                 </span>
               </div>
             </div>
@@ -252,7 +254,7 @@ export default function PocketOption() {
                     <Badge tone={KIND_TONE[entry.kind]}>{KIND_LABEL[entry.kind]}</Badge>
                   </td>
                   <td className={`${tdClass} max-w-[260px] truncate text-muted`}>{entry.comment || '—'}</td>
-                  <td className={`${tdClass} num text-right`}>{formatMoney(entry.amount, 'USD')}</td>
+                  <td className={`${tdClass} num text-right`}>{formatMoney(entry.amount, poCurrency)}</td>
                   <td className={`${tdClass} text-right`}>
                     <div className="flex items-center justify-end gap-0.5">
                       <IconButton label="Редактировать запись" icon={Pencil} onClick={() => openEdit(entry)} />
@@ -291,7 +293,7 @@ export default function PocketOption() {
         title="Удалить запись?"
         description={
           deleting
-            ? `${KIND_LABEL[deleting.kind]} · ${formatMoney(deleting.amount, 'USD')} от ${formatDate(deleting.date)}`
+            ? `${KIND_LABEL[deleting.kind]} · ${formatMoney(deleting.amount, poCurrency)} от ${formatDate(deleting.date)}`
             : undefined
         }
         onConfirm={() => deleting && deletePo(deleting.id)}
