@@ -91,7 +91,9 @@ export default function Analytics() {
       ? poEntries
           .filter((entry) => inRange(entry.date, from, to))
           .reduce((acc, entry) => {
-            const sign = entry.kind === 'deposit' || entry.kind === 'profit' ? 1 : -1
+            // Deposits and withdrawals are funding movements, not trading profit or loss.
+            if (entry.kind === 'deposit' || entry.kind === 'withdraw') return acc
+            const sign = entry.kind === 'profit' ? 1 : -1
             return acc + sign * convert(entry.amount, 'USD')
           }, 0)
       : 0
