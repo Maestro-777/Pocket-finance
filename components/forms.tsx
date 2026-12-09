@@ -507,6 +507,7 @@ export function PoEntryDialog({
   entry?: PoEntry | null
 }) {
   const addPo = useFinance((s) => s.addPo)
+  const poCurrency = useFinance((s) => s.wallets.find((wallet) => wallet.kind === 'pocket_option')?.currency ?? 'RUB')
   const updatePo = useFinance((s) => s.updatePo)
 
   const [kind, setKind] = React.useState<PoKind>('deposit')
@@ -570,7 +571,7 @@ export function PoEntryDialog({
           </select>
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Сумма" hint="Доллар США">
+          <Field label="Сумма" hint={poCurrency}>
             <input
               className={inputClass}
               value={amount}
