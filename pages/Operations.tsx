@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Pencil, Plus, Search, Trash2, TrendingDown, TrendingUp, Wallet as WalletIcon } from 'lucide-react'
+import { ArrowLeftRight, Pencil, Plus, Search, Trash2, TrendingDown, TrendingUp, Wallet as WalletIcon } from 'lucide-react'
 import {
   CURRENCIES,
   EXPENSE_CATEGORIES,
@@ -36,7 +36,7 @@ type Mode = 'income' | 'expense' | 'all'
 const TITLES: Record<Mode, { title: string; subtitle: string }> = {
   income: { title: 'Доходы', subtitle: 'Поступления по кошелькам, категориям и периодам' },
   expense: { title: 'Расходы', subtitle: 'Списания по кошелькам, категориям и периодам' },
-  all: { title: 'Все операции', subtitle: 'Единый список доходов и расходов с поиском и фильтрами' },
+  all: { title: 'Все операции', subtitle: 'Доходы, расходы и переводы между кошельками в одном журнале' },
 }
 
 const PERIODS = [
@@ -49,6 +49,7 @@ const PERIODS = [
 export default function Operations({ mode }: { mode: Mode }) {
   const transactions = useFinance((s) => s.transactions)
   const wallets = useFinance((s) => s.wallets)
+  const transfers = useFinance((s) => s.transfers)
   const settings = useFinance((s) => s.settings)
   const deleteTx = useFinance((s) => s.deleteTx)
 
@@ -83,8 +84,51 @@ export default function Operations({ mode }: { mode: Mode }) {
     })
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
 
-  const total = filtered.reduce((sum, tx) => sum + toBase(tx.amount, tx.currency, base, settings.rates), 0)
+  const incomeTotal = filtered
+    .filter((tx) => tx.kind === 'income')
+    .reduce((sum, tx) => sum + toBase(tx.amount, tx.currency, base, settings.rates), 0)
+  const expenseTotal = filtered
+    .filter((tx) => tx.kind === 'expense')
+    .reduce((sum, tx) => sum + toBase(tx.amount, tx.currency, base, settings.rates), 0)
+  const total = mode === 'income' ? incomeTotal : mode === 'expense' ? expenseTotal : incomeTotal + expenseTotal
   const average = filtered.length ? total / filtered.length : 0
+
+  const filteredTransfers =
+    mode === 'all'
+      ? transfers
+          .filter((transfer) => inRange(transfer.date, range.from, range.to))
+          .filter(
+            (transfer) =>
+              (walletFilter === 'all' ||
+                transfer.fromWalletId === walletFilter ||
+                transfer.toWalletId === walletFilter) &&
+              (currencyFilter === 'all' ||
+                transfer.currencyFrom === currencyFilter ||
+                transfer.currencyTo === currencyFilter) &&
+              categoryFilter === 'all',
+          )
+          .filter((transfer) => {
+            if (!search) return true
+            const haystack =
+              `перевод ${transfer.comment ?? ''} ${walletName(wallets, transfer.fromWalletId)} ${walletName(wallets, transfer.toWalletId)}`.toLowerCase()
+            return haystack.includes(search.toLowerCase())
+          })
+      : []
+
+  const operationRows = [
+    ...filtered.map((tx) => ({ rowType: 'transaction' as const, id: tx.id, date: tx.date, tx })),
+    ...filteredTransfers.map((transfer) => ({
+      rowType: 'transfer' as const,
+      id: transfer.id,
+      date: transfer.date,
+      transfer,
+    })),
+  ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+
+  const transferTotal = filteredTransfers.reduce(
+    (sum, transfer) => sum + toBase(transfer.amountFrom, transfer.currencyFrom, base, settings.rates),
+    0,
+  )
 
   const byCategory = new Map<string, number>()
   filtered.forEach((tx) => {
@@ -134,28 +178,39 @@ export default function Operations({ mode }: { mode: Mode }) {
       />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatCard
-          label="Сумма за период"
-          value={formatMoney(total, base)}
-          hint={`${formatDate(range.from)} — ${formatDate(range.to)}`}
-          icon={mode === 'expense' ? TrendingDown : TrendingUp}
-          tone={mode === 'expense' ? 'expense' : 'income'}
-        />
-        <StatCard label="Записей" value={String(filtered.length)} hint="С учётом фильтров" icon={WalletIcon} tone="neutral" />
-        <StatCard
-          label="Средняя сумма"
-          value={formatMoney(average, base)}
-          hint={`В пересчёте на ${base}`}
-          icon={WalletIcon}
-          tone="brand"
-        />
-        <StatCard
-          label="Крупнейшая категория"
-          value={topCategory ? topCategory[0] : '—'}
-          hint={topCategory ? formatMoney(topCategory[1], base) : 'Нет данных за период'}
-          icon={WalletIcon}
-          tone="warn"
-        />
+        {mode === 'all' ? (
+          <>
+            <StatCard label="Общие доходы" value={formatMoney(incomeTotal, base)} hint="За выбранный период" icon={TrendingUp} tone="income" />
+            <StatCard label="Общие расходы" value={formatMoney(expenseTotal, base)} hint="За выбранный период" icon={TrendingDown} tone="expense" />
+            <StatCard label="Операций" value={String(filtered.length)} hint="Доходы и расходы" icon={WalletIcon} tone="neutral" />
+            <StatCard label="Переводов" value={String(filteredTransfers.length)} hint={formatMoney(transferTotal, base)} icon={ArrowLeftRight} tone="brand" />
+          </>
+        ) : (
+          <>
+            <StatCard
+              label="Сумма за период"
+              value={formatMoney(total, base)}
+              hint={`${formatDate(range.from)} — ${formatDate(range.to)}`}
+              icon={mode === 'expense' ? TrendingDown : TrendingUp}
+              tone={mode === 'expense' ? 'expense' : 'income'}
+            />
+            <StatCard label="Записей" value={String(filtered.length)} hint="С учётом фильтров" icon={WalletIcon} tone="neutral" />
+            <StatCard
+              label="Средняя сумма"
+              value={formatMoney(average, base)}
+              hint={`В пересчёте на ${base}`}
+              icon={WalletIcon}
+              tone="brand"
+            />
+            <StatCard
+              label="Крупнейшая категория"
+              value={topCategory ? topCategory[0] : '—'}
+              hint={topCategory ? formatMoney(topCategory[1], base) : 'Нет данных за период'}
+              icon={WalletIcon}
+              tone="warn"
+            />
+          </>
+        )}
       </div>
 
       <Panel className="mt-4">
@@ -220,7 +275,7 @@ export default function Operations({ mode }: { mode: Mode }) {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px]">
+          <table className="w-full min-w-[900px]">
             <thead className="bg-surface-2/60">
               <tr className="border-b border-line">
                 <th className={thClass}>Дата</th>
@@ -233,40 +288,58 @@ export default function Operations({ mode }: { mode: Mode }) {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((tx) => (
-                <tr key={tx.id} className="border-b border-line/70 transition hover:bg-surface-2/40 last:border-0">
-                  <td className={`${tdClass} num text-muted`}>{formatDate(tx.date)}</td>
-                  {mode === 'all' && (
-                    <td className={tdClass}>
-                      <Badge tone={tx.kind === 'income' ? 'income' : 'expense'}>
-                        {tx.kind === 'income' ? 'Доход' : 'Расход'}
-                      </Badge>
+              {operationRows.map((row) =>
+                row.rowType === 'transaction' ? (
+                  <tr key={row.id} className="border-b border-line/70 transition hover:bg-surface-2/40 last:border-0">
+                    <td className={`${tdClass} num text-muted`}>{formatDate(row.tx.date)}</td>
+                    {mode === 'all' && (
+                      <td className={tdClass}>
+                        <Badge tone={row.tx.kind === 'income' ? 'income' : 'expense'}>
+                          {row.tx.kind === 'income' ? 'Доход' : 'Расход'}
+                        </Badge>
+                      </td>
+                    )}
+                    <td className={tdClass}>{row.tx.category}</td>
+                    <td className={`${tdClass} text-muted`}>{walletName(wallets, row.tx.walletId)}</td>
+                    <td className={`${tdClass} max-w-[240px] truncate text-muted`}>{row.tx.comment || '—'}</td>
+                    <td className={`${tdClass} text-right`}>
+                      <Amount value={row.tx.amount} currency={row.tx.currency} kind={row.tx.kind} />
                     </td>
-                  )}
-                  <td className={tdClass}>{tx.category}</td>
-                  <td className={`${tdClass} text-muted`}>{walletName(wallets, tx.walletId)}</td>
-                  <td className={`${tdClass} max-w-[240px] truncate text-muted`}>{tx.comment || '—'}</td>
-                  <td className={`${tdClass} text-right`}>
-                    <Amount value={tx.amount} currency={tx.currency} kind={tx.kind} />
-                  </td>
-                  <td className={`${tdClass} text-right`}>
-                    <div className="flex items-center justify-end gap-0.5">
-                      <IconButton label="Редактировать запись" icon={Pencil} onClick={() => openEdit(tx)} />
-                      <IconButton
-                        label="Удалить запись"
-                        icon={Trash2}
-                        tone="danger"
-                        onClick={() => setDeleting(tx)}
-                      />
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                    <td className={`${tdClass} text-right`}>
+                      <div className="flex items-center justify-end gap-0.5">
+                        <IconButton label="Редактировать запись" icon={Pencil} onClick={() => openEdit(row.tx)} />
+                        <IconButton
+                          label="Удалить запись"
+                          icon={Trash2}
+                          tone="danger"
+                          onClick={() => setDeleting(row.tx)}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  <tr key={row.id} className="border-b border-line/70 transition hover:bg-surface-2/40 last:border-0">
+                    <td className={`${tdClass} num text-muted`}>{formatDate(row.transfer.date)}</td>
+                    <td className={tdClass}><Badge tone="brand">Перевод</Badge></td>
+                    <td className={tdClass}>Между кошельками</td>
+                    <td className={`${tdClass} text-muted`}>
+                      {walletName(wallets, row.transfer.fromWalletId)} → {walletName(wallets, row.transfer.toWalletId)}
+                    </td>
+                    <td className={`${tdClass} max-w-[240px] truncate text-muted`}>{row.transfer.comment || '—'}</td>
+                    <td className={`${tdClass} text-right whitespace-nowrap`}>
+                      <span className="num text-xs">
+                        {formatMoney(row.transfer.amountFrom, row.transfer.currencyFrom)} → {formatMoney(row.transfer.amountTo, row.transfer.currencyTo)}
+                      </span>
+                    </td>
+                    <td className={`${tdClass} text-right text-muted`}>—</td>
+                  </tr>
+                ),
+              )}
             </tbody>
           </table>
         </div>
 
-        {filtered.length === 0 && (
+        {operationRows.length === 0 && (
           <EmptyState
             title="Операций не найдено"
             description="Измените фильтры или добавьте новую запись — она сразу появится в списке и в статистике."

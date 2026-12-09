@@ -130,11 +130,11 @@ export function WalletDialog({
           </Field>
         </div>
         <Field
-          label="Текущий баланс"
+          label="Начальный баланс"
           hint={
             isPocketOption
               ? 'Баланс Pocket Option формируется из записей раздела Pocket Option.'
-              : 'Сумма в валюте кошелька'
+              : 'К начальному балансу добавляются доходы, вычитаются расходы и учитываются переводы.'
           }
         >
           <input

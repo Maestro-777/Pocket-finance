@@ -48,7 +48,7 @@ export default function Dashboard() {
 
   const base = settings.baseCurrency
   const rates = settings.rates
-  const capital = totalCapital({ wallets, poEntries, settings })
+  const capital = totalCapital({ wallets, transactions, transfers, poEntries, settings })
   const months = lastMonths(6)
   const current = months[months.length - 1]
   const previous = months[months.length - 2]
@@ -65,12 +65,26 @@ export default function Dashboard() {
     poEntries
       .filter((entry) => entry.date >= from && entry.date <= to)
       .reduce((sum, entry) => {
-        const sign = entry.kind === 'profit' ? 1 : entry.kind === 'loss' ? -1 : 0
+        const sign = entry.kind === 'deposit' || entry.kind === 'profit' ? 1 : -1
         return sum + sign * convert(entry.amount, 'USD')
       }, 0)
 
+  const transferFlow = (from: string, to: string) =>
+    transfers
+      .filter((transfer) => transfer.date >= from && transfer.date <= to)
+      .reduce(
+        (sum, transfer) =>
+          sum +
+          convert(transfer.amountTo, transfer.currencyTo) -
+          convert(transfer.amountFrom, transfer.currencyFrom),
+        0,
+      )
+
   const flow = (from: string, to: string) =>
-    monthSum('income', from, to) - monthSum('expense', from, to) + poResult(from, to)
+    monthSum('income', from, to) -
+    monthSum('expense', from, to) +
+    poResult(from, to) +
+    transferFlow(from, to)
 
   const income = monthSum('income', current.from, current.to)
   const expense = monthSum('expense', current.from, current.to)
@@ -98,8 +112,8 @@ export default function Dashboard() {
   const walletRows = wallets
     .map((wallet) => ({
       wallet,
-      balance: walletBalance(wallet, poEntries),
-      inBase: convert(walletBalance(wallet, poEntries), wallet.currency),
+      balance: walletBalance(wallet, transactions, transfers, poEntries),
+      inBase: convert(walletBalance(wallet, transactions, transfers, poEntries), wallet.currency),
     }))
     .sort((a, b) => b.inBase - a.inBase)
 

@@ -56,6 +56,7 @@ export default function Analytics() {
   const transactions = useFinance((s) => s.transactions)
   const wallets = useFinance((s) => s.wallets)
   const poEntries = useFinance((s) => s.poEntries)
+  const transfers = useFinance((s) => s.transfers)
   const settings = useFinance((s) => s.settings)
   const palette = useChartPalette()
 
@@ -90,17 +91,32 @@ export default function Analytics() {
       ? poEntries
           .filter((entry) => inRange(entry.date, from, to))
           .reduce((acc, entry) => {
-            const sign = entry.kind === 'profit' ? 1 : entry.kind === 'loss' ? -1 : 0
+            const sign = entry.kind === 'deposit' || entry.kind === 'profit' ? 1 : -1
             return acc + sign * convert(entry.amount, 'USD')
           }, 0)
       : 0
+
+  const transferFlow = (from: string, to: string) =>
+    transfers
+      .filter((transfer) => inRange(transfer.date, from, to))
+      .reduce((sum, transfer) => {
+        const outgoing =
+          walletFilter === 'all' || transfer.fromWalletId === walletFilter
+            ? convert(transfer.amountFrom, transfer.currencyFrom)
+            : 0
+        const incoming =
+          walletFilter === 'all' || transfer.toWalletId === walletFilter
+            ? convert(transfer.amountTo, transfer.currencyTo)
+            : 0
+        return sum + incoming - outgoing
+      }, 0)
 
   const income = sum(current, 'income')
   const expense = sum(current, 'expense')
   const prevIncome = sum(previous, 'income')
   const prevExpense = sum(previous, 'expense')
-  const capitalChange = income - expense + poResult(range.from, range.to)
-  const capital = totalCapital({ wallets, poEntries, settings })
+  const capitalChange = income - expense + poResult(range.from, range.to) + transferFlow(range.from, range.to)
+  const capital = totalCapital({ wallets, transactions, transfers, poEntries, settings })
 
   const change = (now: number, before: number) => (before ? ((now - before) / before) * 100 : null)
 
@@ -110,7 +126,7 @@ export default function Analytics() {
       (tx) => inRange(tx.date, from, to) && matchesWallet(tx.walletId),
     )
     return (
-      sum(rows, 'income') - sum(rows, 'expense') + poResult(from, to)
+      sum(rows, 'income') - sum(rows, 'expense') + poResult(from, to) + transferFlow(from, to)
     )
   }
 

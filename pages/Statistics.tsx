@@ -205,11 +205,24 @@ export default function Statistics() {
   const poPeriod = poEntries.filter((entry) => inPeriod(entry.date))
   const po = poStats(poEntries)
   const poInPeriod = poStats(poPeriod)
-  const poResultPeriod = includePo ? poInPeriod.profit - poInPeriod.loss : 0
+  const poResultPeriod = includePo ? poInPeriod.balance : 0
   const prevPo = poStats(poEntries.filter((entry) => inRange(entry.date, prevRange.from, prevRange.to)))
+  const transferCapitalChange = transfers
+    .filter((transfer) => inPeriod(transfer.date))
+    .reduce((sum, transfer) => {
+      const outgoing =
+        walletFilter === 'all' || transfer.fromWalletId === walletFilter
+          ? convert(transfer.amountFrom, transfer.currencyFrom)
+          : 0
+      const incoming =
+        walletFilter === 'all' || transfer.toWalletId === walletFilter
+          ? convert(transfer.amountTo, transfer.currencyTo)
+          : 0
+      return sum + incoming - outgoing
+    }, 0)
 
-  const capitalChange = income - expense + poResultPeriod
-  const capital = totalCapital({ wallets, poEntries, settings })
+  const capitalChange = income - expense + poResultPeriod + transferCapitalChange
+  const capital = totalCapital({ wallets, transactions, transfers, poEntries, settings })
 
   const buckets = React.useMemo(
     () => buildBuckets(range.from, range.to, grouping),
@@ -262,10 +275,14 @@ export default function Statistics() {
     )
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
 
-  const transferTotal = periodTransfers.reduce(
-    (acc, transfer) => acc + convert(transfer.amountFrom, transfer.currencyFrom),
-    0,
-  )
+  const transferAmountInBase = (transfer: (typeof periodTransfers)[number]) => {
+    if (walletFilter !== 'all' && transfer.toWalletId === walletFilter && transfer.fromWalletId !== walletFilter) {
+      return convert(transfer.amountTo, transfer.currencyTo)
+    }
+    return convert(transfer.amountFrom, transfer.currencyFrom)
+  }
+
+  const transferTotal = periodTransfers.reduce((acc, transfer) => acc + transferAmountInBase(transfer), 0)
 
   const pairMap = new Map<string, { count: number; total: number; from: string; to: string }>()
   periodTransfers.forEach((transfer) => {
@@ -277,7 +294,7 @@ export default function Statistics() {
       to: walletName(wallets, transfer.toWalletId),
     }
     entry.count += 1
-    entry.total += convert(transfer.amountFrom, transfer.currencyFrom)
+    entry.total += transferAmountInBase(transfer)
     pairMap.set(key, entry)
   })
   const pairs = Array.from(pairMap.values()).sort((a, b) => b.total - a.total)
@@ -287,7 +304,7 @@ export default function Statistics() {
     value: Math.round(
       periodTransfers
         .filter((transfer) => inRange(transfer.date, bucket.from, bucket.to))
-        .reduce((acc, transfer) => acc + convert(transfer.amountFrom, transfer.currencyFrom), 0),
+        .reduce((acc, transfer) => acc + transferAmountInBase(transfer), 0),
     ),
   }))
 

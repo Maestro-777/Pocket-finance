@@ -52,7 +52,7 @@ export default function Wallets() {
   const [currencyFilter, setCurrencyFilter] = React.useState<'all' | CurrencyCode>('all')
 
   const base = settings.baseCurrency
-  const capital = totalCapital({ wallets, poEntries, settings })
+  const capital = totalCapital({ wallets, transactions, transfers, poEntries, settings })
 
   const openCreate = () => {
     setEditing(null)
@@ -67,8 +67,8 @@ export default function Wallets() {
   const rows = wallets
     .map((wallet) => ({
       wallet,
-      balance: walletBalance(wallet, poEntries),
-      inBase: toBase(walletBalance(wallet, poEntries), wallet.currency, base, settings.rates),
+      balance: walletBalance(wallet, transactions, transfers, poEntries),
+      inBase: toBase(walletBalance(wallet, transactions, transfers, poEntries), wallet.currency, base, settings.rates),
     }))
     .filter(({ wallet }) => {
       if (kindFilter !== 'all' && wallet.kind !== kindFilter) return false
@@ -95,7 +95,7 @@ export default function Wallets() {
           subtitle: tx.comment || (tx.kind === 'income' ? 'Доход' : 'Расход'),
           amount: (
             <span className={tx.kind === 'income' ? 'num text-income' : 'num text-expense'}>
-              {formatMoney(tx.amount, tx.currency, { sign: true })}
+              {formatMoney(tx.kind === 'income' ? tx.amount : -tx.amount, tx.currency, { sign: true })}
             </span>
           ),
         })
@@ -108,7 +108,7 @@ export default function Wallets() {
           date: transfer.date,
           title: 'Перевод · списание',
           subtitle: transfer.comment || 'Исходящий перевод',
-          amount: <span className="num text-muted">{formatMoney(transfer.amountFrom, transfer.currencyFrom, { sign: true })}</span>,
+          amount: <span className="num text-muted">{formatMoney(-transfer.amountFrom, transfer.currencyFrom, { sign: true })}</span>,
         })
       }
       if (transfer.toWalletId === wallet.id) {

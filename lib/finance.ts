@@ -242,18 +242,42 @@ export function poBalance(entries: PoEntry[]): number {
   }, 0)
 }
 
-export function walletBalance(wallet: Wallet, entries: PoEntry[]): number {
-  return wallet.kind === 'pocket_option' ? poBalance(entries) : wallet.balance
+export function walletBalance(
+  wallet: Wallet,
+  transactions: Tx[] = [],
+  transfers: Transfer[] = [],
+  entries: PoEntry[] = [],
+): number {
+  const openingBalance = wallet.kind === 'pocket_option' ? poBalance(entries) : wallet.balance
+  const transactionDelta = transactions.reduce((sum, tx) => {
+    if (tx.walletId !== wallet.id) return sum
+    return sum + (tx.kind === 'income' ? tx.amount : -tx.amount)
+  }, 0)
+  const transferDelta = transfers.reduce((sum, transfer) => {
+    const incoming = transfer.toWalletId === wallet.id ? transfer.amountTo : 0
+    const outgoing = transfer.fromWalletId === wallet.id ? transfer.amountFrom : 0
+    return sum + incoming - outgoing
+  }, 0)
+  return openingBalance + transactionDelta + transferDelta
 }
 
 export function totalCapital(state: {
   wallets: Wallet[]
+  transactions?: Tx[]
+  transfers?: Transfer[]
   poEntries: PoEntry[]
   settings: Settings
 }): number {
   const { baseCurrency, rates } = state.settings
   return state.wallets.reduce(
-    (sum, w) => sum + toBase(walletBalance(w, state.poEntries), w.currency, baseCurrency, rates),
+    (sum, wallet) =>
+      sum +
+      toBase(
+        walletBalance(wallet, state.transactions ?? [], state.transfers ?? [], state.poEntries),
+        wallet.currency,
+        baseCurrency,
+        rates,
+      ),
     0,
   )
 }
