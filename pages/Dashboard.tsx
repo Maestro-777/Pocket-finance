@@ -158,7 +158,7 @@ export default function Dashboard() {
       amount: (
         <Amount
           value={entry.amount}
-          currency="USD"
+          currency={poCurrency}
           kind={entry.kind === 'profit' ? 'income' : entry.kind === 'loss' ? 'expense' : 'neutral'}
         />
       ),
