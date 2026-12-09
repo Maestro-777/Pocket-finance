@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pocket-finance-v3';
+const CACHE_NAME = 'pocket-finance-v4';
 const APP_ROOT = new URL('./', self.registration.scope).toString();
 const CORE_ASSETS = [
   APP_ROOT,
@@ -53,7 +53,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (['script', 'style', 'image', 'font'].includes(request.destination)) {
+  if (['script', 'style'].includes(request.destination)) {
+    // Always prefer the deployed application bundle; use cache only while offline.
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)));
+          }
+          return response;
+        })
+        .catch(async () => (await caches.match(request)) || Response.error()),
+    );
+    return;
+  }
+
+  if (['image', 'font'].includes(request.destination)) {
     event.respondWith(
       caches.match(request).then((cached) =>
         cached ||
