@@ -155,7 +155,7 @@ export default function PocketOption() {
           subtitle="Накопительный баланс по всем записям"
           action={<Badge tone="brand">{formatMoney(balance, poCurrency)}</Badge>}
         >
-          <AreaTrendChart data={balanceSeries} dataKey="value" currency="USD" height={260} name="Баланс" />
+          <AreaTrendChart data={balanceSeries} dataKey="value" currency={poCurrency} height={260} name="Баланс" />
         </ChartCard>
 
         <Panel>
@@ -203,7 +203,7 @@ export default function PocketOption() {
       <ChartCard className="mt-4" title="Торговый результат по месяцам" subtitle="Прибыль и убытки отдельно">
         <GroupedBarsChart
           data={monthly}
-          currency="USD"
+          currency={poCurrency}
           height={240}
           series={[
             { key: 'profit', name: 'Прибыль', color: palette.income },
