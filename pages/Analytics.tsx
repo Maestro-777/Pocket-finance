@@ -64,6 +64,7 @@ export default function Analytics() {
   const [walletFilter, setWalletFilter] = React.useState('all')
 
   const base = settings.baseCurrency
+  const poCurrency = wallets.find((wallet) => wallet.kind === 'pocket_option')?.currency ?? 'RUB'
   const range = presetRange(preset)
   const prev = previousRange(preset)
 
@@ -94,7 +95,7 @@ export default function Analytics() {
             // Deposits and withdrawals are funding movements, not trading profit or loss.
             if (entry.kind === 'deposit' || entry.kind === 'withdraw') return acc
             const sign = entry.kind === 'profit' ? 1 : -1
-            return acc + sign * convert(entry.amount, 'USD')
+            return acc + sign * convert(entry.amount, poCurrency)
           }, 0)
       : 0
 
@@ -132,10 +133,40 @@ export default function Analytics() {
     )
   }
 
-  const capitalSeries = months.map((month, index) => {
-    const after = months.slice(index + 1).reduce((acc, item) => acc + monthFlow(item.from, item.to), 0)
-    return { label: month.label, value: Math.round(capital - after) }
-  })
+  // Calculate each historical point from balances and ledger entries available by that date.
+  const capitalAt = (date: string) =>
+    wallets
+      .filter((wallet) => walletFilter === 'all' || wallet.id === walletFilter)
+      .reduce((total, wallet) => {
+        let balance = wallet.kind === 'pocket_option' ? 0 : (wallet.openingBalance ?? wallet.balance)
+
+        if (wallet.kind === 'pocket_option') {
+          balance += poEntries
+            .filter((entry) => entry.date <= date)
+            .reduce((sum, entry) => {
+              const sign = entry.kind === 'deposit' || entry.kind === 'profit' ? 1 : -1
+              return sum + sign * entry.amount
+            }, 0)
+        } else {
+          balance += transactions
+            .filter((tx) => tx.walletId === wallet.id && tx.date <= date)
+            .reduce((sum, tx) => sum + (tx.kind === 'income' ? tx.amount : -tx.amount), 0)
+          balance += transfers
+            .filter((transfer) => transfer.date <= date)
+            .reduce((sum, transfer) => {
+              const incoming = transfer.toWalletId === wallet.id ? transfer.amountTo : 0
+              const outgoing = transfer.fromWalletId === wallet.id ? transfer.amountFrom : 0
+              return sum + incoming - outgoing
+            }, 0)
+        }
+
+        return total + convert(balance, wallet.currency)
+      }, 0)
+
+  const capitalSeries = months.map((month) => ({
+    label: month.label,
+    value: Math.round(capitalAt(month.to)),
+  }))
 
   const barsData = months.map((month) => ({
     label: month.label,
@@ -312,7 +343,7 @@ export default function Analytics() {
           <div className="border-t border-line px-5 py-3">
             <div className="flex items-center justify-between text-[11px] text-muted">
               <span>Результат Pocket Option за всё время</span>
-              <span className="num">{formatMoney(po.net, 'USD')}</span>
+              <span className="num">{formatMoney(po.net, poCurrency)}</span>
             </div>
             <p className="mt-2 text-[11px] text-muted">
               В анализе участвуют {wallets.length} кошельков. Переводы между ними не считаются
