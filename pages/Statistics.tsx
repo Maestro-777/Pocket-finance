@@ -642,7 +642,7 @@ export default function Statistics() {
 
           <div className="mt-4 grid gap-4 xl:grid-cols-3">
             <ChartCard className="xl:col-span-2" title="Изменение баланса" subtitle="Накопительный баланс Pocket Option">
-              <AreaTrendChart data={poChart} dataKey="value" currency=poCurrency height={280} name="Баланс" />
+              <AreaTrendChart data={poChart} dataKey="value" currency={poCurrency} height={280} name="Баланс" />
             </ChartCard>
 
             <Panel>
@@ -686,7 +686,7 @@ export default function Statistics() {
           >
             <GroupedBarsChart
               data={poMonthly}
-              currency=poCurrency
+              currency={poCurrency}
               height={280}
               series={[
                 { key: 'profit', name: 'Прибыль', color: palette.income },
