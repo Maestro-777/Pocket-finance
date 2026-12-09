@@ -48,6 +48,7 @@ export default function Dashboard() {
 
   const base = settings.baseCurrency
   const rates = settings.rates
+  const poCurrency = wallets.find((wallet) => wallet.kind === 'pocket_option')?.currency ?? 'RUB'
   const capital = totalCapital({ wallets, transactions, transfers, poEntries, settings })
   const months = lastMonths(6)
   const current = months[months.length - 1]
@@ -66,7 +67,7 @@ export default function Dashboard() {
       .filter((entry) => entry.date >= from && entry.date <= to)
       .reduce((sum, entry) => {
         const sign = entry.kind === 'deposit' || entry.kind === 'profit' ? 1 : -1
-        return sum + sign * convert(entry.amount, 'USD')
+        return sum + sign * convert(entry.amount, poCurrency)
       }, 0)
 
   const transferFlow = (from: string, to: string) =>
@@ -258,22 +259,22 @@ export default function Dashboard() {
           <div className="flex flex-1 flex-col gap-4 px-5 py-4">
             <div>
               <p className="text-xs text-muted">Баланс платформы</p>
-              <p className="num mt-1 text-2xl font-semibold">{formatMoney(po.balance, 'USD')}</p>
+              <p className="num mt-1 text-2xl font-semibold">{formatMoney(po.balance, poCurrency)}</p>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-line bg-surface-2 p-3">
                 <p className="text-[11px] text-muted">Торговая прибыль</p>
-                <p className="num mt-1 text-sm font-semibold text-income">{formatMoney(po.profit, 'USD')}</p>
+                <p className="num mt-1 text-sm font-semibold text-income">{formatMoney(po.profit, poCurrency)}</p>
               </div>
               <div className="rounded-xl border border-line bg-surface-2 p-3">
                 <p className="text-[11px] text-muted">Торговый убыток</p>
-                <p className="num mt-1 text-sm font-semibold text-expense">{formatMoney(po.loss, 'USD')}</p>
+                <p className="num mt-1 text-sm font-semibold text-expense">{formatMoney(po.loss, poCurrency)}</p>
               </div>
             </div>
             <div className="rounded-xl border border-line bg-surface-2 p-3">
               <div className="flex items-center justify-between text-[11px] text-muted">
                 <span>Чистый торговый результат</span>
-                <span className="num">{formatMoney(po.net, 'USD')}</span>
+                <span className="num">{formatMoney(po.net, poCurrency)}</span>
               </div>
               <div className="mt-2">
                 <Progress value={po.winRate} tone="income" />
