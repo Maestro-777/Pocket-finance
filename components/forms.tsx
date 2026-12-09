@@ -10,6 +10,7 @@ import {
   formatMoney,
   todayISO,
   useFinance,
+  walletBalance,
   walletCurrency,
   type CurrencyCode,
   type PoEntry,
@@ -327,9 +328,11 @@ export function TransferDialog({
   const [date, setDate] = React.useState(todayISO())
   const [comment, setComment] = React.useState('')
   const [error, setError] = React.useState('')
+  const [autoAmountTo, setAutoAmountTo] = React.useState(true)
 
   React.useEffect(() => {
     if (!open) return
+    setAutoAmountTo(!transfer)
     setFromId(transfer?.fromWalletId ?? wallets[0]?.id ?? '')
     setToId(transfer?.toWalletId ?? wallets[1]?.id ?? '')
     setAmountFrom(transfer ? String(transfer.amountFrom) : '')
@@ -347,15 +350,16 @@ export function TransferDialog({
 
   React.useEffect(() => {
     if (!open) return
-    if (transfer) return
+    if (!autoAmountTo) return
     if (!Number.isFinite(source) || source <= 0) return
+    const precision = toCurrency === 'BTC' || toCurrency === 'ETH' ? 8 : 2
     if (sameCurrency) {
-      setAmountTo(String(source))
+      setAmountTo(source.toFixed(precision))
       return
     }
-    setAmountTo(convert(source, fromCurrency, toCurrency, rates).toFixed(2))
+    setAmountTo(convert(source, fromCurrency, toCurrency, rates).toFixed(precision))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, fromCurrency, toCurrency, sameCurrency, open])
+  }, [source, fromCurrency, toCurrency, sameCurrency, open, autoAmountTo])
 
   const rateHint = sameCurrency
     ? 'Валюты совпадают, конвертация не нужна'
@@ -380,6 +384,18 @@ export function TransferDialog({
     const target = parseAmount(amountTo)
     if (!Number.isFinite(target) || target <= 0) {
       setError('Укажите сумму зачисления')
+      return
+    }
+    const state = useFinance.getState()
+    const sourceWallet = state.wallets.find((wallet) => wallet.id === fromId)
+    if (!sourceWallet) {
+      setError('Кошелёк отправления не найден')
+      return
+    }
+    const available = walletBalance(sourceWallet, state.transactions, state.transfers, state.poEntries) +
+      (transfer?.fromWalletId === fromId ? transfer.amountFrom : 0)
+    if (source > available + 1e-8) {
+      setError(`Недостаточно средств. Доступно: ${formatMoney(available, sourceWallet.currency)}`)
       return
     }
     const payload = {
@@ -420,7 +436,7 @@ export function TransferDialog({
             <select
               className={inputClass}
               value={fromId}
-              onChange={(event) => setFromId(event.target.value)}
+              onChange={(event) => { setFromId(event.target.value); setAutoAmountTo(true) }}
             >
               {wallets.length === 0 && <option value="">Нет кошельков</option>}
               {wallets.map((wallet) => (
@@ -434,7 +450,7 @@ export function TransferDialog({
             <select
               className={inputClass}
               value={toId}
-              onChange={(event) => setToId(event.target.value)}
+              onChange={(event) => { setToId(event.target.value); setAutoAmountTo(true) }}
             >
               {wallets.length === 0 && <option value="">Нет кошельков</option>}
               {wallets.map((wallet) => (
@@ -450,7 +466,7 @@ export function TransferDialog({
             <input
               className={inputClass}
               value={amountFrom}
-              onChange={(event) => setAmountFrom(event.target.value)}
+              onChange={(event) => { setAmountFrom(event.target.value); setAutoAmountTo(true) }}
               inputMode="decimal"
               placeholder="0,00"
             />
@@ -459,7 +475,7 @@ export function TransferDialog({
             <input
               className={inputClass}
               value={amountTo}
-              onChange={(event) => setAmountTo(event.target.value)}
+              onChange={(event) => { setAmountTo(event.target.value); setAutoAmountTo(false) }}
               inputMode="decimal"
               placeholder="0,00"
             />
