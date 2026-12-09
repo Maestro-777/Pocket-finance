@@ -97,12 +97,39 @@ export default function Dashboard() {
     return ((now - before) / before) * 100
   }
 
-  const capitalSeries = months.map((month, index) => {
-    const after = months
-      .slice(index + 1)
-      .reduce((sum, item) => sum + flow(item.from, item.to), 0)
-    return { label: month.label, value: Math.round(capital - after) }
-  })
+  // Rebuild each historical point from the ledger as it existed at that month end.
+  // This avoids deriving past balances by subtracting future movements from today's total.
+  const capitalAt = (date: string) =>
+    wallets.reduce((total, wallet) => {
+      let balance = wallet.kind === 'pocket_option' ? 0 : (wallet.openingBalance ?? wallet.balance)
+
+      if (wallet.kind === 'pocket_option') {
+        balance += poEntries
+          .filter((entry) => entry.date <= date)
+          .reduce((sum, entry) => {
+            const sign = entry.kind === 'deposit' || entry.kind === 'profit' ? 1 : -1
+            return sum + sign * entry.amount
+          }, 0)
+      } else {
+        balance += transactions
+          .filter((tx) => tx.walletId === wallet.id && tx.date <= date)
+          .reduce((sum, tx) => sum + (tx.kind === 'income' ? tx.amount : -tx.amount), 0)
+        balance += transfers
+          .filter((transfer) => transfer.date <= date)
+          .reduce((sum, transfer) => {
+            const incoming = transfer.toWalletId === wallet.id ? transfer.amountTo : 0
+            const outgoing = transfer.fromWalletId === wallet.id ? transfer.amountFrom : 0
+            return sum + incoming - outgoing
+          }, 0)
+      }
+
+      return total + convert(balance, wallet.currency)
+    }, 0)
+
+  const capitalSeries = months.map((month) => ({
+    label: month.label,
+    value: Math.round(capitalAt(month.to)),
+  }))
 
   const barsData = months.map((month) => ({
     label: month.label,
